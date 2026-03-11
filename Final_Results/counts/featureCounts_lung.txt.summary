@@ -1,0 +1,15 @@
+Status	/data/users/skatouche/rnaseq_project_skatouche/results/mapping_results/bam/SRR7821918.bam	/data/users/skatouche/rnaseq_project_skatouche/results/mapping_results/bam/SRR7821919.bam	/data/users/skatouche/rnaseq_project_skatouche/results/mapping_results/bam/SRR7821920.bam	/data/users/skatouche/rnaseq_project_skatouche/results/mapping_results/bam/SRR7821921.bam	/data/users/skatouche/rnaseq_project_skatouche/results/mapping_results/bam/SRR7821922.bam	/data/users/skatouche/rnaseq_project_skatouche/results/mapping_results/bam/SRR7821923.bam	/data/users/skatouche/rnaseq_project_skatouche/results/mapping_results/bam/SRR7821924.bam	/data/users/skatouche/rnaseq_project_skatouche/results/mapping_results/bam/SRR7821925.bam	/data/users/skatouche/rnaseq_project_skatouche/results/mapping_results/bam/SRR7821927.bam	/data/users/skatouche/rnaseq_project_skatouche/results/mapping_results/bam/SRR7821937.bam	/data/users/skatouche/rnaseq_project_skatouche/results/mapping_results/bam/SRR7821938.bam	/data/users/skatouche/rnaseq_project_skatouche/results/mapping_results/bam/SRR7821939.bam	/data/users/skatouche/rnaseq_project_skatouche/results/mapping_results/bam/SRR7821940.bam	/data/users/skatouche/rnaseq_project_skatouche/results/mapping_results/bam/SRR7821941.bam	/data/users/skatouche/rnaseq_project_skatouche/results/mapping_results/bam/SRR7821942.bam
+Assigned	59626685	58765023	58600824	65566647	60440511	61226037	86772753	53502635	48685746	72459153	69371391	75319174	57542732	64281875	71267538
+Unassigned_Unmapped	1949455	1914004	4686714	2215457	2014458	3076750	3331136	2650360	2102811	2228687	2259260	1787316	2668793	1865095	2266306
+Unassigned_Read_Type	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+Unassigned_Singleton	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+Unassigned_MappingQuality	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+Unassigned_Chimera	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+Unassigned_FragmentLength	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+Unassigned_Duplicate	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+Unassigned_MultiMapping	13208299	12890687	16541573	14361420	13752289	15105356	18472460	13151061	12866083	15924503	10471768	17597973	13331778	13262504	14288664
+Unassigned_Secondary	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+Unassigned_NonSplit	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+Unassigned_NoFeatures	6157804	7429869	11109598	8440866	8311433	7684072	12817000	8935594	8180314	9233871	6632290	9783635	8451315	7560435	9703771
+Unassigned_Overlapping_Length	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+Unassigned_Ambiguity	0	0	0	0	0	0	0	0	0	0	0	0	0	0	0

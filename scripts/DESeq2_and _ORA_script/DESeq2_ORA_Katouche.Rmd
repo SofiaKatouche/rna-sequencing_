@@ -1,0 +1,336 @@
+# Exploratory and differential expression analysis (DESeq2) script
+
+## 0.Importation and transformation of the featuresCounts table.
+
+```{r}
+
+
+#Installing BiocManager package
+if (!require("BiocManager", quietly = TRUE))
+  install.packages("BiocManager")
+BiocManager::install("DESeq2")
+
+#look at the documentaton
+browseVignettes("DESeq2")
+?DESeqDataSetFromMatrix
+
+#charging the library DESeq2
+library(DESeq2)
+
+counts_uncleaned <- read.table(
+  "C:/Users/katou/OneDrive/Bureau/BIOINFOPREPA/RNA/featureCounts_lung.txt",
+  header = TRUE,
+  row.names = 1,
+  sep = "\t",
+  comment.char = "#",
+  check.names = FALSE, quote="")
+
+#Filtering the table to get only the sample column and remove the annotations columns(infos about the position and caracteristic of the gene) before using DESeq2
+#checking the format of the table
+class(counts_uncleaned)
+str(counts_uncleaned)
+
+#Removing the unnecessary columns
+counts_filtered <- counts_uncleaned[ ,-(1:5)]
+
+#Checking the format of the table after filtering
+str(counts_filtered)
+#cleaning the column name by removing the file path of the sample bind to keep only the sample name
+colnames(counts_filtered) <- gsub(".*/", "", colnames(counts_filtered)) # removing the path
+colnames(counts_filtered) <- gsub(".bam$", "", colnames(counts_filtered)) #removing the bam extension
+colnames(counts_filtered) # verification of the column names modifications.
+
+
+#transforming the count data frame in a matrix (a matrix is needed for the DESeq2 manipulations)
+counts_matrix <- as.matrix(counts_filtered)
+head(counts_matrix)
+class(counts_matrix)
+#---------------------------------------------------------------------------------------------------
+```
+
+## 1.creating the DESeqDataset object:
+
+```{r}
+# for that we need:
+## a countData (the filtered counts matrix)
+## a colData (the lung metadata)
+## a design (the metadata_Lungs$Group column will be the selected factor defining the experimental design )
+
+
+#a) importing and formatting of the metadatas containing the conditions for each lung sample
+metadata_Lungs <- read.csv("C:/Users/katou/OneDrive/Bureau/BIOINFOPREPA/RNA/metadata_lung.txt", row.names=1, sep="")
+str(metadata_Lungs)
+#Transforming the metadata group as factors and define each condition as a level.
+metadata_Lungs$Group <- factor(metadata_Lungs$Group,
+                               levels = c("Lung_WT_Case", "Lung_DKO_Case", "Lung_WT_Control", "Lung_DKO_Control"))
+
+#b)checking if the sample names in the rows of the metadata_lung table match the ones in the columns of the counts_matrix
+colnames(counts_matrix)
+rownames(metadata_Lungs)
+#Checking if the samples are in both object
+all(rownames(metadata_Lungs) %in% colnames(counts_matrix))
+#verifying if the order of the sample match in both object
+all(rownames(metadata_Lungs) == colnames(counts_matrix))
+
+#c)Creating the DESeqDataset object: 
+dds <- DESeqDataSetFromMatrix(countData = counts_matrix, colData = metadata_Lungs, design = ~Group)
+resultsNames(dds)
+View(dds)
+head(colData(dds))
+
+```
+
+## 2.Running the DESeq function
+
+```{r}
+dds <- DESeq2::DESeq(dds)
+resultsNames(dds)
+
+```
+
+## 3. Removing the dependance of the variance on the mean with DESeq2::vst()
+
+```{r}
+vst <- DESeq2::vst(dds, blind = TRUE)
+
+```
+
+## 4.Making the PCA
+
+```{r}
+#intgroup parameter is used to color the group according to their experimental condition
+DESeq2::plotPCA(vst, intgroup = "Group")
+```
+
+## 5.Differential analysis, looking at which gene changes between the pairwise comparison choosed
+
+```{r}
+
+#pairwise comparison choosed: Lung_WT_Case vs Lung_WT_Control to test how the infection status could have an effect on the expression of the genes
+res_WT <- results(dds, contrast = c("Group", "Lung_WT_Case", "Lung_WT_Control"))
+
+
+
+
+```
+
+## 6.Annotation of Ensembl ID with gene symbols for an easiest interpretation and a better readability
+
+```{r}
+BiocManager::install("org.Mm.eg.db")
+library(org.Mm.eg.db)
+library(AnnotationDbi)
+
+res_WT$gene_name <- mapIds(
+  org.Mm.eg.db,
+  keys       = rownames(res_WT), # the Ensembl IDs
+  column     = "SYMBOL",
+  keytype    = "ENSEMBL",
+  multiVals  = "first"
+)
+```
+
+## 7.Putting in order the genes according to their level of significance by sorting them with their padj (the most significant to the less significant)
+
+```{r}
+res_ordered <- res_WT[order(res_WT$padj), ]
+
+
+```
+
+## 8.Filtering the genes to keep only the most significant ones according to a treshold (padj \< 0.05)
+
+```{r}
+sig_res_padj<-res_ordered[res_ordered$padj < 0.05 & !is.na(res_ordered$padj), ] #removing the NA for padj
+
+
+dim(res_ordered) #78334 genes before the fires_WTdim(res) #78334 genes before the filtering
+dim(sig_res_padj) #11568 after the filtering
+```
+
+## 9.Counting the number of significant differentially expressed genes between the two conditions tested
+
+```{r}
+#Number of most significants DE genes
+summary(sig_res_padj)#number of gene with padj < 0.05 = 11568
+
+#Classifying among the DE genes the number of up-regulated or down-regulated genes based on the sign of the log2foldchange
+#up = 5323
+sum(sig_res_padj$log2FoldChange > 0)
+#down = 6245
+sum(sig_res_padj$log2FoldChange < 0)
+
+#Classifying among the DE genes the number  of up-regulated or down-regulated genes based on the size of the effect 
+#up = 2946
+sum(sig_res_padj$log2FoldChange > 1) 
+#down = 4124
+sum(sig_res_padj$log2FoldChange < -1) 
+
+```
+
+## 10 heatmap on the differentially expressed genes
+
+```{r}
+#visualisation of the DE genes selected based on the choosed pairwise comparison ( WT case vs WT control)
+# the visualisation use the VST ( variance stabilizing tranformation) to allow a comparison of the genes on a same scale 
+?heatmap
+if (!requireNamespace("pheatmap", quietly = TRUE)) {
+  install.packages("pheatmap")}
+library("pheatmap")
+#matrix of expression extraction from VST with the assay function
+mat <- assay(vst)
+# Selection of the top50 most significant genes according to their padj
+topgenes <- rownames(sig_res_padj)[1:50] 
+#subsetting of the expression matrix to keep only the selected top50 genes
+mat_top <- mat[topgenes,]
+
+rownames(mat_top)<-sig_res_padj$gene_name[1:50]
+
+#creation of column annotation to get which group belong to which sample in the heatmap
+ann <- as.data.frame(colData(dds) [, "Group", drop = FALSE])
+#aligning the order of samples names between the columns of "mat_top" and rows in "ann"
+ann <- ann[colnames(mat_top), , drop = FALSE]
+head(mat_top)
+head(ann)
+
+#Generation of the heatmap
+#To ensure the relative expression patterns across samples are emphasize, the parameter "row" is used to scale the expression value by gene.
+pheatmap(mat_top, annotation_col = ann,scale = "row",main = " Heatmap of Top 50 DE genes",show_rownames = TRUE)
+
+```
+
+## 11.volcano plot
+
+```{r}
+BiocManager::install("EnhancedVolcano")
+library(EnhancedVolcano) #load packages
+
+#Generation of the volcano plot
+EnhancedVolcano(res_WT, lab = res_WT$gene_name, x = 'log2FoldChange', y = 'padj', title = "Differential gene expression analysis",
+                subtitle = " pairwise comparison: Lung_WT_Control vs Lung_WT_Case ", caption = "padj < 0.05, |log2FC| > 1", pCutoff = 0.05,
+                FCcutoff = 1)
+```
+
+## 12 Normalized counts of the selected gene of interest
+
+```{r}
+#to remove the bias due to sequencing depth, the counts were normalized based on their estimate size factor
+norm_counts <- counts(dds, normalized = TRUE)
+norm_counts
+#Normalized count for each genes of interest
+
+#finding the ensembl Id of each gene
+sig_res_padj[sig_res_padj$gene_name %in% "Tap1",]
+sig_res_padj[sig_res_padj$gene_name %in% "Gbp5", ]
+sig_res_padj[sig_res_padj$gene_name %in% "Irgm1", ]
+sig_res_padj[sig_res_padj$gene_name %in% "Zbp1", ]
+
+#Tap1 <- "ENSMUSG00000037321"
+#Gbp5 <- "ENSMUSG00000105504"
+#Zbp1 <-"ENSMUSG00000027514"
+
+tap1_normalised <- norm_counts[Tap1,]
+Irgm1_normalised <- norm_counts[Irgm1,]
+Zbp1_normalised <- norm_counts[Zbp1,]
+
+
+#plotting of the normalize counts for the selected genes
+library(ggplot2)
+#tap1
+tap1_normalised <- plotCounts(dds, gene = "ENSMUSG00000037321", intgroup = "Group", returnData = TRUE)
+tap1_plot <- ggplot(tap1_normalised, aes(x = Group, y = count, fill = Group)) +
+  geom_boxplot() +
+  geom_jitter(width = 0.2) +
+  scale_y_log10() +
+  ggtitle("Expression of Tap1") +
+  theme_bw() +labs(
+    title = "Expression of Tap1",
+    subtitle = "ENSMUSG00000037321",
+    y = "",
+    x = "") +
+  theme(axis.text.x = element_blank(),axis.ticks.x = element_blank())
+
+
+#Gbp5
+Gbp5_normalised <- plotCounts(dds, gene = "ENSMUSG00000105504", intgroup = "Group", returnData = TRUE)
+Gbp5_plot <- ggplot(Gbp5_normalised, aes(x = Group, y = count, fill = Group)) +
+  geom_boxplot() +
+  geom_jitter(width = 0.2) +
+  scale_y_log10() +
+  ggtitle("Expression of Gbp5") +
+  theme_bw() +
+  labs(title = "Expression of Gbp5",
+       subtitle = "ENSMUSG00000105504",
+       y = "Normalized Counts",
+       x = "Conditions")+
+  theme( axis.text.x = element_blank(), axis.ticks.x = element_blank(),axis.title.y = element_text(size = 16, face = "bold"), 
+         axis.title.x = element_text(size = 16, face = "bold"))
+
+#Zbp1
+Zbp1_normalised <- plotCounts(dds, gene = "ENSMUSG00000027514", intgroup = "Group", returnData = TRUE)
+Zbp1_plot <- ggplot(Zbp1_normalised, aes(x = Group, y = count, fill = Group)) +
+  geom_boxplot() +
+  geom_jitter(width = 0.2) +
+  scale_y_log10() +
+  ggtitle("Expression of Zbp1") +
+  theme_bw()+
+  labs(title = "Expression of Zbp1",
+       subtitle = "ENSMUSG00000027514",
+       y = "",
+       x = "") +
+  theme( axis.text.x = element_blank(),
+         axis.ticks.x = element_blank())
+
+
+library(patchwork)
+final_plot <- Gbp5_plot + tap1_plot + Zbp1_plot + plot_layout(guides = "collect") 
+final_plot + plot_annotation(title = "Change of normalized counts of selected IFN-induced genes after a T. gondii lung infection",
+                             subtitle = "",theme = theme(
+                               plot.title = element_text(size = 22, face = "bold", hjust = 0.5)))& 
+  scale_fill_discrete(labels = c("Lung_WT_Control" = "WT Control", 
+                                 "Lung_WT_Case" = "WT Infected",
+                                 "Lung_DKO_Control" = "DKO Control", 
+                                 "Lung_DKO_Case" = "DKO Infected"))
+
+# additional statistics of the DE analysis on the selected genes
+(stats_Tap1 <- res_WT[Tap1, ])
+(stats_Gbp5 <- res_WT[Gbp5, ])
+(stats_Zbp1 <- res_WT[Zbp1, ])
+
+```
+
+## 13. Overrepresentation analysis
+
+```{r}
+
+#functional analysis of the DE genes, understanding of the biological function
+
+#Checking the documentation
+?barplot
+?clusterProfiler::enrichGO
+
+BiocManager::install("clusterProfiler")
+BiocManager::install("org.Mm.eg.db")
+
+library(clusterProfiler)
+library(org.Mm.eg.db)
+#gene list of differentially expressed genes
+gene_list <- rownames(sig_res_padj)
+#list of all the genes from the count matrix( DE and not DE)
+universe <- rownames(dds)
+ego <- enrichGO(
+  gene          = gene_list,
+  universe      = universe, 
+  OrgDb         = org.Mm.eg.db,#annotation data base
+  ont           = "BP",       # BP for biological processes
+  keyType       = "ENSEMBL",
+  qvalueCutoff  = 0.05,# FDR treshold 
+  pAdjustMethod = "BH",#to control for the rate of false positive cases among GO terms)
+)
+head(ego)
+
+
+library(enrichplot)# package to visualize the overrepresented functions 
+barplot(ego, showCategory = 20) + ggtitle("Barplot for ORA in WT mouses lung after infection")
+dotplot(ego, showCategory = 20) + ggtitle("Dotplot for ORA in WT mouses lung after infection")
+```
